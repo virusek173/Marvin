@@ -292,6 +292,16 @@ export class HistoryQuery {
         return Object.create(this, { cutoffId: { value: BigInt(beforeMessageId) }, cites }) as HistoryQuery;
     }
 
+    /** Channel and attachment text of one message, or null when it is not in the archive or hidden (excluded channel, scoped cutoff, technical). */
+    locate(id: string): { channelId: string; attachmentsText: string } | null {
+        if (!/^\d+$/.test(id)) return null;
+        const hidden = this.excludedClause("m");
+        const row = this.db
+            .prepare(`SELECT m.channel_id, m.attachments_text FROM messages m WHERE m.id = ? AND m.is_technical = 0 ${hidden.sql}`)
+            .get(id, ...hidden.params) as { channel_id: string; attachments_text: string | null } | undefined;
+        return row ? { channelId: row.channel_id, attachmentsText: row.attachments_text ?? "" } : null;
+    }
+
     /** Turns the `{cN}` tokens the model pasted from tool results into message links. */
     expandCites(text: string): string {
         return this.cites.expand(text);

@@ -63,6 +63,22 @@ describe("HistoryQuery", () => {
         expect(() => (q as any).db.prepare("INSERT INTO channels (id, updated_at) VALUES ('x', 1)").run()).toThrow();
     });
 
+    describe("locate + setAttachmentsText", () => {
+        it("finds a visible message, hides excluded and scoped-out ones, and updates only unchanged text", () => {
+            const img = row({ attachmentsText: "[Obraz: nieopisany, plik a.png]" });
+            const hidden = row({ channelId: "secret" });
+            const later = row();
+            for (const r of [img, hidden, later]) db.insertLive(r);
+            open(["secret"]);
+            expect(q.locate(img.id)).toEqual({ channelId: "c1", attachmentsText: "[Obraz: nieopisany, plik a.png]" });
+            expect(q.locate(hidden.id)).toBeNull();
+            expect(q.scoped(later.id).locate(later.id)).toBeNull();
+            expect(db.setAttachmentsText(img.id, "inny tekst", "[Obraz: x]")).toBe(false);
+            expect(db.setAttachmentsText(img.id, "[Obraz: nieopisany, plik a.png]", "[Obraz: statyw]")).toBe(true);
+            expect(q.search({ query: "statyw" }).count).toBe(1);
+        });
+    });
+
     describe("search", () => {
         it("matches the channel name ignoring case and Polish diacritics", () => {
             db.upsertChannel("c3", "Ogólny-Żart", null);
