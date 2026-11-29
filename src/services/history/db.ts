@@ -322,6 +322,11 @@ export class HistoryDb {
         return this.db.prepare("UPDATE messages SET attachments_text = ? WHERE id = ? AND attachments_text = ?").run(attachmentsText, id, UNTRANSCRIBED_VOICE_TEXT).changes > 0;
     }
 
+    /** Replaces the attachment text of a message (image descriptions from `view_image`) only if it is still `oldText`; false otherwise. */
+    setAttachmentsText(id: string, oldText: string, newText: string): boolean {
+        return this.db.prepare("UPDATE messages SET attachments_text = ? WHERE id = ? AND attachments_text = ?").run(newText, id, oldText).changes > 0;
+    }
+
     upsertChannel(id: string, name: string | null, parentId: string | null): void {
         this.upsertChannelStmt.run({ id, name, parentId, updatedAt: Date.now() });
     }

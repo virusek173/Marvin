@@ -57,6 +57,7 @@ import { getNoPing } from "../utils/people.js";
 import { awardCandidates, awardFacts, expandAwardTokens, pickAwards, readAwardState, writeAwardState } from "./history/awards.js";
 import { ReportMonth, REPORT_MIN_MESSAGES, collectMonthlyReport, parseMonthKey, renderReportBlock, reportFacts } from "./history/report.js";
 import { DiscordJsSource } from "./history/discordSource.js";
+import { buildImageTools } from "./imageViewer.js";
 import { historyLog } from "./history/log.js";
 
 dotenv.config();
@@ -108,6 +109,7 @@ export class DiscordServce {
     private archive: MessageArchive;
     private historySync: HistorySync | null = null;
     private voiceBackfill: VoiceBackfill | null = null;
+    private imageSource: DiscordJsSource | null = null;
     private historyQuery: HistoryQuery | null = null;
     private personIds: { ids: PeopleMap; at: number } | null = null;
     private historyTools: ToolSpec[] = [];
@@ -370,6 +372,19 @@ export class DiscordServce {
             selfUsername: MARVIN_USERNAME,
         });
         this.historySync.start();
+    }
+
+    /** `view_image` over the scoped archive view: read-only re-fetch of the message, description saved back into the archive. */
+    private buildImageToolsFor(scoped: HistoryQuery | null): ToolSpec[] {
+        const db = this.archive.database;
+        if (!scoped || !db) return [];
+        const source = (this.imageSource ??= new DiscordJsSource(this.client));
+        return buildImageTools({
+            locate: id => scoped.locate(id),
+            fetchMessage: (channelId, id) => source.fetchMessage(channelId, id),
+            look: (image, type, question) => MODEL.viewImage(image, type, question),
+            store: (id, oldText, newText) => { db.setAttachmentsText(id, oldText, newText); },
+        });
     }
 
     /** Transcribes voice messages already in the archive (costs API calls for the whole backlog), so it needs its own opt-in on top of VOICE_TRANSCRIPTION_ENABLED. */
@@ -734,7 +749,7 @@ export class DiscordServce {
                 const historyTools = this.historyQuery && this.historyTools.length > 0 ? this.historyQuery.scoped(message.id) : null;
                 assResponse = await MODEL.contextInteractWithTools(
                     [this.getSystemContext(!!historyTools, authorProfile, (reminderTools.length ? getReminderPrompt() : '') + notes.prompt), ...context, MODEL.messageFactory(reminderTools.length ? reminderCalendar(Date.now()) : `Teraz jest ${formatWarsaw(Date.now())} (czas Warszawy).`, 'system')],
-                    [...(historyTools ? buildHistoryTools(historyTools) : []), ...buildWebTools(() => { fetchedPage = true; }), ...(airQualityTools ? airQualityTools(() => { airData = true; }) : []), ...reminderTools, ...notes.tools],
+                    [...(historyTools ? buildHistoryTools(historyTools) : []), ...buildWebTools(() => { fetchedPage = true; }), ...(airQualityTools ? airQualityTools(() => { airData = true; }) : []), ...reminderTools, ...notes.tools, ...this.buildImageToolsFor(historyTools)],
                     { webSearch: true, kind: "question", requireTool: extractUrls(message.content ?? "").length > 0 ? "fetch_url" : undefined, onRound: () => message.channel.sendTyping() }
                 );
                 if (assResponse && historyTools) assResponse = { ...assResponse, content: historyTools.expandCites(assResponse.content ?? "") };
