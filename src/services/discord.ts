@@ -9,6 +9,7 @@ import {
     moveCitesToLineStart,
     shortenWebCitations,
     stripSystemIcons,
+    isSelfMentioned,
 } from "../utils/helpers.js";
 import type { PeopleMap } from "../utils/types.js";
 import { Message, OpenAi, ToolSpec } from "../services/openai.js";
@@ -176,7 +177,7 @@ export class DiscordServce {
             const userResponse = await this.userResponseFactory(message, imageDescriptions, voiceTranscripts);
             this.fallbackContext.pushWithLimit(userResponse, channelId);
 
-            const isMentioned = message.content.includes(MARVIN_ID) ||
+            const isMentioned = isSelfMentioned(message.content ?? "", MARVIN_ID, this.selfRoleId(message.guild)) ||
                 message.mentions?.repliedUser?.username === MARVIN_USERNAME;
 
             // Staging only: lets scripts/staging-ask.mjs (a channel webhook) test the full human flow.
@@ -374,6 +375,15 @@ export class DiscordServce {
         this.historySync.start();
     }
 
+    /** Id of Marvin's managed bot role in that guild (Discord creates it with the bot's name), or null. */
+    private selfRoleId(guild: any): string | null {
+        try {
+            return guild?.roles?.botRoleFor?.(MARVIN_ID)?.id ?? null;
+        } catch {
+            return null;
+        }
+    }
+
     /** `view_image` over the scoped archive view: read-only re-fetch of the message, description saved back into the archive. */
     private buildImageToolsFor(scoped: HistoryQuery | null): ToolSpec[] {
         const db = this.archive.database;
@@ -433,7 +443,7 @@ export class DiscordServce {
     /** Built per request so the date in the prompt is never stale. */
     getSystemContext(withHistoryTools: boolean = false, authorProfile: string = '', extraPrompt: string = ''): Message {
         const date = new DateService().getFormattedDate();
-        const prompt = getMarvinMotivationSystemPrompt(date, MARVIN_ID, this.getPersonIds(), this.getKnownProfiles()) + WEB_SEARCH_PROMPT + (airQualityTools ? AIR_QUALITY_PROMPT : '') + (withHistoryTools ? HISTORY_TOOLS_PROMPT + this.getArchiveRangePrompt() : '') + extraPrompt + authorProfile;
+        const prompt = getMarvinMotivationSystemPrompt(date, MARVIN_ID, this.getPersonIds(), this.getKnownProfiles(), this.selfRoleId(this.client.guilds.cache.first())) + WEB_SEARCH_PROMPT + (airQualityTools ? AIR_QUALITY_PROMPT : '') + (withHistoryTools ? HISTORY_TOOLS_PROMPT + this.getArchiveRangePrompt() : '') + extraPrompt + authorProfile;
         return MODEL.messageFactory(prompt, 'system');
     }
 

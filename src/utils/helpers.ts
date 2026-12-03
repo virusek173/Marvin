@@ -106,6 +106,13 @@ export const exceptionHandler = (error: any, message: any) => {
  * @param item - Item to add (null/undefined are skipped)
  * @param limit - Maximum array size (default: 10). For context windows use ContextService which defaults to 30.
  */
+/**
+ * Marvin is called by a mention of his user or of his own managed bot role: Discord creates that role with the bot's name, so the
+ * "@" list shows two "@Marvin" entries and people pick the role by accident. Mentions of other roles do not count.
+ */
+export const isSelfMentioned = (content: string, selfId: string | undefined, selfRoleId?: string | null): boolean =>
+  (!!selfId && content.includes(selfId)) || (!!selfRoleId && content.includes(`<@&${selfRoleId}>`));
+
 export const pushWithLimit = (array: any[], item: any, limit: number = 10) => {
   if (array.length >= limit) {
     array.shift();

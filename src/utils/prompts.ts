@@ -127,7 +127,7 @@ export const getProfileSystemPrompt = (): string =>
  * @param ids - Discord ids of people and bots keyed by real first name (from the archive)
  * @param profiles - generated person profiles, shown as one short line each
  */
-export const getMarvinMotivationSystemPrompt = (date: string, marvinId: string | undefined, ids: Record<string, string>, profiles: PromptProfile[] = []): string => {
+export const getMarvinMotivationSystemPrompt = (date: string, marvinId: string | undefined, ids: Record<string, string>, profiles: PromptProfile[] = [], marvinRoleId?: string | null): string => {
     return `
         Nazywasz się Marvin.
         Dzisiejsza data to ${date}.
@@ -138,7 +138,7 @@ export const getMarvinMotivationSystemPrompt = (date: string, marvinId: string |
         Odpowiadaj krótko, zwięźle i na temat.
         ${describePeople(profiles)}
         ${marvinId
-        ? `<@${marvinId}> to wywołanie Ciebie, ale nie wspominaj o tym.`
+        ? `<@${marvinId}>${marvinRoleId ? ` i <@&${marvinRoleId}>` : ""} to wywołanie Ciebie, ale nie wspominaj o tym.`
         : ""
     },
         ${describeMentions(ids)}
