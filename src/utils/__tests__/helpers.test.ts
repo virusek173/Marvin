@@ -1,4 +1,4 @@
-import { pushWithLimit, parseContextTimestamp, splitForDiscord, moveCitesToLineStart, stripLeadingTimestampPrefix, shortenWebCitations, stripSystemIcons, stripSourceIcons } from '../helpers';
+import { pushWithLimit, parseContextTimestamp, splitForDiscord, moveCitesToLineStart, stripLeadingTimestampPrefix, shortenWebCitations, stripSystemIcons, stripSourceIcons, isSelfMentioned } from '../helpers';
 
 describe('stripLeadingTimestampPrefix', () => {
     it('removes an echoed context prefix in the new and the old format', () => {
@@ -131,5 +131,16 @@ describe('pushWithLimit', () => {
         }
 
         expect(array).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    });
+});
+
+describe('isSelfMentioned', () => {
+    it('reacts to the bot user and to its own bot role, not to other roles', () => {
+        expect(isSelfMentioned('<@900> hej', '900', '555')).toBe(true);
+        expect(isSelfMentioned('<@&555> ustaw przypomnienie', '900', '555')).toBe(true);
+        expect(isSelfMentioned('<@900> <@&555> hej', '900', '555')).toBe(true);
+        expect(isSelfMentioned('<@&777> zapraszamy', '900', '555')).toBe(false);
+        expect(isSelfMentioned('<@&555> hej', '900', null)).toBe(false);
+        expect(isSelfMentioned('zwykła wiadomość', '900', '555')).toBe(false);
     });
 });

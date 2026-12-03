@@ -19,7 +19,10 @@ const marvinId = execFileSync("docker", ["exec", CONTAINER, "printenv", "MARVIN_
 const response = await fetch(`${webhookUrl}?wait=true`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "Test Claude Bot", content: `<@${marvinId}> ${question}`, allowed_mentions: { users: [marvinId] } }),
+    // STAGING_ROLE_ID=<id of the staging bot's managed role> mentions the role instead of the user (role-mention test).
+    body: JSON.stringify(process.env.STAGING_ROLE_ID
+        ? { username: "Test Claude Bot", content: `<@&${process.env.STAGING_ROLE_ID}> ${question}`, allowed_mentions: { parse: [] } }
+        : { username: "Test Claude Bot", content: `<@${marvinId}> ${question}`, allowed_mentions: { users: [marvinId] } }),
 });
 if (!response.ok) {
     console.error("Webhook error", response.status, await response.text());
